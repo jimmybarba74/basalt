@@ -59,16 +59,52 @@ jobs:
         run: cmake --build build -j "$(nproc)"
 
       - name: Package
+        id: package
+        continue-on-error: true
         run: >
           python tools/package_release.py
-          --tag "v0.0.0-qwen4-2df848d"
+          --tag "v0.6.2-qwen4.2df848d"
           --platform windows-x64
           --out dist
 
       - name: Upload Windows build
+        if: steps.package.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: basalt-qwen4-windows-x64
           path: dist/*
           if-no-files-found: error
           retention-days: 7
+
+      - name: Upload unpackaged Windows build
+        if: steps.package.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: basalt-qwen4-windows-x64-unpackaged
+          path: |
+            bin/basalt.exe
+            bin/basalt-bench.exe
+            bin/basalt-probe.exe
+            bin/basalt-vision.exe
+            CMakeLists.txt
+            tools/package_release.py
+            requirements.txt
+            LICENSE
+            THIRD_PARTY_LICENSES
+            README.md
+            tools/tokenizer.py
+            tools/model_file.py
+            tools/migrations/config_v1_to_v2.py
+            serve/
+            data/profiles/
+            data/draft-vocab/
+            data/bench/
+            docs/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Fail when packaging failed
+        if: steps.package.outcome == 'failure'
+        run: |
+          echo "Official packaging failed; unpackaged build artifact was uploaded."
+          exit 1
