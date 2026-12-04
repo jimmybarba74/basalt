@@ -1,0 +1,74 @@
+name: Build Basalt Qwen4 Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CUDA_VERSION: "13.0.2"
+  BASALT_COMMIT: "2df848d8b86c14661804febba4436408b2f7db02"
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout official Basalt source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: jesdga95/basalt
+          ref: ${{ env.BASALT_COMMIT }}
+          persist-credentials: false
+
+      - name: Verify source commit
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$BASALT_COMMIT"
+          git diff --exit-code
+
+      - name: Install official toolchain
+        uses: ./.github/actions/toolchain
+        with:
+          cuda-version: ${{ env.CUDA_VERSION }}
+          cache-key: windows-2022
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DBUILD_TESTING=OFF
+          -DBASALT_MODELS=qwen4exp
+          -DCMAKE_CUDA_ARCHITECTURES=120
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build -j "$(nproc)"
+
+      - name: Package
+        run: >
+          python tools/package_release.py
+          --tag "v0.0.0-qwen4-2df848d"
+          --platform windows-x64
+          --out dist
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: basalt-qwen4-windows-x64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
