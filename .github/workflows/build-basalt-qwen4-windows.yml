@@ -8,8 +8,8 @@ permissions:
 
 env:
   CUDA_VERSION: "13.0.2"
-  BASALT_COMMIT: "a52b57980c43631d0b84c0984ba2a2178dec68f0"
-  PACKAGE_TAG: "v0.6.2-qwen4.a52b5798"
+  BASALT_COMMIT: "c4f6454bc66d437ebcd6ee7116267c76391f8830"
+  PACKAGE_TAG: "v0.6.2-qwen4.c4f6454b"
 
 jobs:
   build:
