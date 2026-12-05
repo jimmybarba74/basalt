@@ -8,7 +8,8 @@ permissions:
 
 env:
   CUDA_VERSION: "13.0.2"
-  BASALT_COMMIT: "2df848d8b86c14661804febba4436408b2f7db02"
+  BASALT_COMMIT: "a52b57980c43631d0b84c0984ba2a2178dec68f0"
+  PACKAGE_TAG: "v0.6.2-qwen4.a52b5798"
 
 jobs:
   build:
@@ -45,7 +46,7 @@ jobs:
           python-version: "3.12"
 
       - name: Configure
-        run: >
+        run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=OFF
@@ -58,29 +59,19 @@ jobs:
       - name: Build
         run: cmake --build build -j "$(nproc)"
 
-      - name: Package
-        id: package
-        continue-on-error: true
-        run: >
-          python tools/package_release.py
-          --tag "v0.6.2-qwen4.2df848d"
-          --platform windows-x64
-          --out dist
+      - name: Verify compiled binaries
+        run: |
+          test -s bin/basalt.exe
+          test -s bin/basalt-bench.exe
+          test -s bin/basalt-probe.exe
+          test -s bin/basalt-vision.exe
+          git rev-parse HEAD > SOURCE_COMMIT.txt
+          sha256sum bin/*.exe > SHA256SUMS-binaries.txt
 
-      - name: Upload Windows build
-        if: steps.package.outcome == 'success'
+      - name: Save compiled build BEFORE packaging
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: basalt-qwen4-windows-x64
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload unpackaged Windows build
-        if: steps.package.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: basalt-qwen4-windows-x64-unpackaged
+          name: basalt-qwen4-windows-x64-raw-a52b5798
           path: |
             bin/basalt.exe
             bin/basalt-bench.exe
@@ -100,11 +91,53 @@ jobs:
             data/draft-vocab/
             data/bench/
             docs/
+            SOURCE_COMMIT.txt
+            SHA256SUMS-binaries.txt
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
+          compression-level: 3
 
-      - name: Fail when packaging failed
-        if: steps.package.outcome == 'failure'
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Download saved compiled build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: basalt-qwen4-windows-x64-raw-a52b5798
+          path: compiled
+
+      - name: Verify saved build integrity
         run: |
-          echo "Official packaging failed; unpackaged build artifact was uploaded."
-          exit 1
+          cd compiled
+          test "$(cat SOURCE_COMMIT.txt)" = "$BASALT_COMMIT"
+          sha256sum -c SHA256SUMS-binaries.txt
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+
+      - name: Package official Windows build
+        run: |
+          python compiled/tools/package_release.py \
+            --root compiled \
+            --tag "$PACKAGE_TAG" \
+            --platform windows-x64 \
+            --out dist
+
+      - name: Verify ZIP integrity
+        run: |
+          python -m zipfile -t "dist/basalt-${PACKAGE_TAG}-windows-x64.zip"
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+
+      - name: Upload final Windows package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: basalt-qwen4-windows-x64-a52b5798
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
