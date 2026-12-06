@@ -8,8 +8,8 @@ permissions:
 
 env:
   CUDA_VERSION: "13.0.2"
-  BASALT_COMMIT: "c4f6454bc66d437ebcd6ee7116267c76391f8830"
-  PACKAGE_TAG: "v0.6.2-qwen4.c4f6454b"
+  BASALT_COMMIT: "af6ccdb28d2363606b052211f510c2dff639cf36"
+  PACKAGE_TAG: "v0.7.0-qwen4.af6ccdb2"
 
 jobs:
   build:
@@ -71,7 +71,7 @@ jobs:
       - name: Save compiled build BEFORE packaging
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: basalt-qwen4-windows-x64-raw-a52b5798
+          name: basalt-qwen4-windows-x64-raw-af6ccdb2
           path: |
             bin/basalt.exe
             bin/basalt-bench.exe
@@ -106,7 +106,7 @@ jobs:
       - name: Download saved compiled build
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          name: basalt-qwen4-windows-x64-raw-a52b5798
+          name: basalt-qwen4-windows-x64-raw-af6ccdb2
           path: compiled
 
       - name: Verify saved build integrity
@@ -137,7 +137,7 @@ jobs:
       - name: Upload final Windows package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: basalt-qwen4-windows-x64-a52b5798
+          name: basalt-qwen4-windows-x64-af6ccdb2
           path: dist/*
           if-no-files-found: error
           retention-days: 30
